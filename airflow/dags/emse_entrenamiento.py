@@ -3,7 +3,7 @@ FIUBA - CEIA | Operaciones de Aprendizaje Automático I
 Proyecto: MLOps I - EMSE Argentina 2018
 Alumno: André Paolo Rojas Chacón
 Docente: Facundo Adrián Lucianna
-Versión: 0.2.0
+Versión: 0.3.0
 
 Pipeline de entrenamiento y evaluación de EMSE 2018.
 """
@@ -176,10 +176,33 @@ def emse_entrenamiento():
                     raise ValueError(f"Transferencia incompleta de {nombre}.")
         return {"bucket": bucket, "prefijo": prefijo}
 
+    @task(
+        retries=1,
+        retry_delay=timedelta(seconds=30),
+        execution_timeout=timedelta(minutes=10),
+        multiple_outputs=False,
+    )
+    def registrar_modelo(resultado: dict) -> dict:
+        """Registra la búsqueda y el modelo calibrado en MLflow."""
+        from airflow.sdk import get_current_context
+
+        from emse_ml.registro import publicar
+
+        corrida = get_current_context()["run_id"]
+        return publicar(corrida, resultado["bucket"])
+
     particiones = preparar_particiones(validar_fuente())
     busqueda = buscar_modelos(particiones)
-    ajuste = ejecutar_etapa.override(task_id="entrenar_y_calibrar")(busqueda, "entrenar")
-    ejecutar_etapa.override(task_id="evaluar_modelo")(ajuste, "evaluar")
+
+    ajuste = ejecutar_etapa.override(
+        task_id="entrenar_y_calibrar"
+    )(busqueda, "entrenar")
+
+    evaluacion = ejecutar_etapa.override(
+        task_id="evaluar_modelo"
+    )(ajuste, "evaluar")
+
+    registrar_modelo(evaluacion)
 
 
 dag_emse = emse_entrenamiento()
