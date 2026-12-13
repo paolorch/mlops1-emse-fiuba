@@ -269,6 +269,12 @@ services:
   
   airflow-worker:
     <<: *airflow-common
+    image: emse-airflow-worker:0.2.0
+    build:
+      context: ./dockerfiles/ml
+      dockerfile: Dockerfile.worker
+      additional_contexts:
+        airflow_base: "service:airflow-scheduler"
     command: celery worker -c 2
     healthcheck:
       # yamllint disable rule:line-length

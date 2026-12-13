@@ -1,0 +1,23 @@
+# FIUBA - MLOps I - EMSE Argentina 2018
+# Entorno de entrenamiento del worker de Airflow
+
+FROM airflow_base
+
+USER root
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libgomp1 \
+    && rm -rf /var/lib/apt/lists/* \
+    && mkdir -p /opt/emse \
+    && chown airflow:0 /opt/emse
+
+USER airflow
+
+COPY requirements.txt /tmp/requirements-emse.txt
+
+RUN python -m venv /opt/emse \
+    && PIP_USER=false /opt/emse/bin/python -m pip install \
+       --no-cache-dir -r /tmp/requirements-emse.txt \
+    && /opt/emse/bin/python -m pip check
+
+ENV EMSE_PYTHON=/opt/emse/bin/python
