@@ -5,7 +5,7 @@ Alumno: André Paolo Rojas Chacón
 Docente: Facundo Adrián Lucianna
 Versión: 0.2.0
 
-Validación y división estratificada de EMSE 2018 en MinIO.
+Validación, partición y búsqueda de hiperparámetros para EMSE 2018.
 """
 
 from datetime import datetime, timedelta, timezone
@@ -15,7 +15,7 @@ from airflow.sdk import dag, task
 
 @dag(
     dag_id="emse_entrenamiento",
-    description="Valida EMSE 2018 y genera las particiones de entrenamiento y prueba.",
+    description="Valida EMSE 2018, divide los datos y evalúa 16 configuraciones.",
     schedule=None,
     start_date=datetime(2025, 1, 1, tzinfo=timezone.utc),
     catchup=False,
@@ -95,7 +95,49 @@ def emse_entrenamiento():
                           Body=json.dumps(resumen, indent=2).encode(), ContentType="application/json")
         return {"bucket": bucket, "prefijo": prefijo, **resumen}
 
-    preparar_particiones(validar_fuente())
+    @task(execution_timeout=timedelta(minutes=30), multiple_outputs=False)
+    def buscar_modelos(particiones: dict) -> dict:
+        """Evalúa los candidatos con TRAIN y publica los resultados por ejecución."""
+        import json
+        import os
+        import subprocess
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        import boto3
+
+        bucket = particiones["bucket"]
+        prefijo = particiones["prefijo"]
+        clave = particiones["train"]["clave"]
+        if clave != f"{prefijo}/train.csv.gz":
+            raise ValueError("La clave no corresponde a TRAIN de esta ejecución.")
+        s3 = boto3.client("s3", endpoint_url=os.environ["AWS_ENDPOINT_URL_S3"])
+
+        with TemporaryDirectory() as tmp:
+            carpeta = Path(tmp)
+            s3.download_file(bucket, clave, str(carpeta / "train.csv.gz"))
+            entorno = os.environ.copy()
+            entorno.pop("PYTHONPATH", None)
+            entorno.update(OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="2", MKL_NUM_THREADS="1")
+            subprocess.run(
+                [entorno["EMSE_PYTHON"], "-B", "-m", "emse_ml.validacion_cruzada", tmp],
+                cwd=Path(__file__).resolve().parent, env=entorno, check=True,
+            )
+
+            control = json.loads((carpeta / "busqueda.json").read_text(encoding="utf-8"))
+            # El resumen de control se publica al final de la transferencia.
+            for nombre in ("metricas_pliegues.csv", "resumen.csv", "puntajes_oof.csv", "busqueda.json"):
+                archivo = carpeta / nombre
+                destino = f"{prefijo}/busqueda/{nombre}"
+                s3.upload_file(str(archivo), bucket, destino)
+                remoto = s3.head_object(Bucket=bucket, Key=destino)
+                if remoto["ContentLength"] != archivo.stat().st_size:
+                    raise ValueError(f"Transferencia incompleta de {nombre}.")
+
+        return {"bucket": bucket, "prefijo": prefijo, **control}
+
+    particiones = preparar_particiones(validar_fuente())
+    buscar_modelos(particiones)
 
 
 dag_emse = emse_entrenamiento()
