@@ -5,7 +5,7 @@ Alumno: André Paolo Rojas Chacón
 Docente: Facundo Adrián Lucianna
 Versión: 0.2.0
 
-Validación de la fuente de datos del entrenamiento en MinIO.
+Validación y división estratificada de EMSE 2018 en MinIO.
 """
 
 from datetime import datetime, timedelta, timezone
@@ -15,7 +15,7 @@ from airflow.sdk import dag, task
 
 @dag(
     dag_id="emse_entrenamiento",
-    description="Valida la encuesta EMSE 2018 almacenada en MinIO.",
+    description="Valida EMSE 2018 y genera las particiones de entrenamiento y prueba.",
     schedule=None,
     start_date=datetime(2025, 1, 1, tzinfo=timezone.utc),
     catchup=False,
@@ -50,7 +50,52 @@ def emse_entrenamiento():
 
         return {"bucket": bucket, "clave": clave, "bytes": total, "sha256": esperado}
 
-    validar_fuente()
+    @task(execution_timeout=timedelta(minutes=5), multiple_outputs=False)
+    def preparar_particiones(fuente: dict) -> dict:
+        """Ejecuta la depuración en el entorno ML y guarda las particiones por corrida."""
+        import hashlib
+        import json
+        import os
+        import subprocess
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        import boto3
+        from airflow.sdk import get_current_context
+
+        corrida = get_current_context()["run_id"]
+        prefijo = f"emse/2018/ejecuciones/{corrida}"
+        bucket = fuente["bucket"]
+        s3 = boto3.client("s3", endpoint_url=os.environ["AWS_ENDPOINT_URL_S3"])
+        with TemporaryDirectory() as tmp:
+            carpeta = Path(tmp)
+            csv = carpeta / "EMSE_DatosAbiertos.csv"
+            s3.download_file(bucket, fuente["clave"], str(csv))
+            with csv.open("rb") as entrada:
+                if hashlib.file_digest(entrada, "sha256").hexdigest() != fuente["sha256"]:
+                    raise ValueError("EMSE cambió entre la validación y el procesamiento.")
+
+            entorno = os.environ.copy()
+            entorno.pop("PYTHONPATH", None)
+            entorno.update(OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="2")
+            subprocess.run(
+                [entorno["EMSE_PYTHON"], "-B", "-m", "emse_ml.particiones", tmp],
+                cwd=Path(__file__).resolve().parent, env=entorno, check=True,
+            )
+            resumen = json.loads((carpeta / "particiones.json").read_text(encoding="utf-8"))
+            for nombre in ("train", "test"):
+                archivo = carpeta / f"{nombre}.csv.gz"
+                clave = f"{prefijo}/{archivo.name}"
+                s3.upload_file(str(archivo), bucket, clave)
+                if s3.head_object(Bucket=bucket, Key=clave)["ContentLength"] != archivo.stat().st_size:
+                    raise ValueError(f"Tamaño incorrecto en MinIO para {nombre}.")
+                resumen[nombre]["clave"] = clave
+
+            s3.put_object(Bucket=bucket, Key=f"{prefijo}/particiones.json",
+                          Body=json.dumps(resumen, indent=2).encode(), ContentType="application/json")
+        return {"bucket": bucket, "prefijo": prefijo, **resumen}
+
+    preparar_particiones(validar_fuente())
 
 
 dag_emse = emse_entrenamiento()
