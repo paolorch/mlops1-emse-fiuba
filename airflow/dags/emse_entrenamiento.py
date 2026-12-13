@@ -5,7 +5,7 @@ Alumno: André Paolo Rojas Chacón
 Docente: Facundo Adrián Lucianna
 Versión: 0.2.0
 
-Validación, partición y búsqueda de hiperparámetros para EMSE 2018.
+Pipeline de entrenamiento y evaluación de EMSE 2018.
 """
 
 from datetime import datetime, timedelta, timezone
@@ -15,7 +15,7 @@ from airflow.sdk import dag, task
 
 @dag(
     dag_id="emse_entrenamiento",
-    description="Valida EMSE 2018, divide los datos y evalúa 16 configuraciones.",
+    description="Entrena, calibra y evalúa el clasificador de EMSE 2018.",
     schedule=None,
     start_date=datetime(2025, 1, 1, tzinfo=timezone.utc),
     catchup=False,
@@ -136,8 +136,50 @@ def emse_entrenamiento():
 
         return {"bucket": bucket, "prefijo": prefijo, **control}
 
+    @task(execution_timeout=timedelta(minutes=15), multiple_outputs=False)
+    def ejecutar_etapa(datos: dict, etapa: str) -> dict:
+        import json
+        import os
+        import subprocess
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        import boto3
+
+        bucket, prefijo = datos["bucket"], datos["prefijo"]
+        if etapa == "entrenar":
+            entradas = ["train.csv.gz", "busqueda/puntajes_oof.csv",
+                        "busqueda/metricas_pliegues.csv", "busqueda/resumen.csv"]
+            salidas = ["umbrales.csv", "modelo_emse.joblib", "ajuste.json"]
+        else:
+            entradas = ["test.csv.gz", "modelo/modelo_emse.joblib", "modelo/ajuste.json"]
+            salidas = ["evaluacion.json"]
+
+        s3 = boto3.client("s3", endpoint_url=os.environ["AWS_ENDPOINT_URL_S3"])
+        with TemporaryDirectory() as tmp:
+            carpeta = Path(tmp)
+            for nombre in entradas:
+                s3.download_file(bucket, f"{prefijo}/{nombre}", str(carpeta / Path(nombre).name))
+
+            entorno = os.environ.copy()
+            entorno.pop("PYTHONPATH", None)
+            entorno.update(OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="2", MKL_NUM_THREADS="1")
+            subprocess.run(
+                [entorno["EMSE_PYTHON"], "-B", "-m", "emse_ml.ajuste_final", etapa, tmp],
+                cwd=Path(__file__).resolve().parent, env=entorno, check=True,
+            )
+            for nombre in salidas:
+                archivo = carpeta / nombre
+                clave = f"{prefijo}/modelo/{nombre}"
+                s3.upload_file(str(archivo), bucket, clave)
+                if s3.head_object(Bucket=bucket, Key=clave)["ContentLength"] != archivo.stat().st_size:
+                    raise ValueError(f"Transferencia incompleta de {nombre}.")
+        return {"bucket": bucket, "prefijo": prefijo}
+
     particiones = preparar_particiones(validar_fuente())
-    buscar_modelos(particiones)
+    busqueda = buscar_modelos(particiones)
+    ajuste = ejecutar_etapa.override(task_id="entrenar_y_calibrar")(busqueda, "entrenar")
+    ejecutar_etapa.override(task_id="evaluar_modelo")(ajuste, "evaluar")
 
 
 dag_emse = emse_entrenamiento()
