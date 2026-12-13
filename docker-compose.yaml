@@ -211,6 +211,7 @@ services:
       - AWS_SECRET_ACCESS_KEY=${MINIO_SECRET_ACCESS_KEY:?Falta configurar .env}
       - MLFLOW_S3_ENDPOINT_URL=http://s3:9000
       - AWS_ENDPOINT_URL_S3=http://s3:9000
+      - EMSE_API_KEY=${EMSE_API_KEY:?Falta configurar la clave de la API}
     command: >
       uvicorn app:app 
       --host 0.0.0.0
