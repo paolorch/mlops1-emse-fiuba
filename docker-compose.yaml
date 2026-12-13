@@ -171,6 +171,7 @@ services:
       - backend
     environment:
       - MLFLOW_SERVER_DISABLE_SECURITY_MIDDLEWARE=true
+      - MLFLOW_SERVER_ENABLE_JOB_EXECUTION=false
       - AWS_ACCESS_KEY_ID=${MINIO_ACCESS_KEY:-minio}
       - AWS_SECRET_ACCESS_KEY=${MINIO_SECRET_ACCESS_KEY:?Falta configurar .env}
       - MLFLOW_S3_ENDPOINT_URL=http://s3:9000

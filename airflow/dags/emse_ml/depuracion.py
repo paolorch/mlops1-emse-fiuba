@@ -43,7 +43,13 @@ def cargar_preguntas(ruta: str | Path) -> pd.DataFrame:
         ValueError: Si los registros o las columnas son inválidos.
     """
 
-    df = pd.read_csv(ruta)
+    # Se leen únicamente las preguntas originales del cuestionario.
+    df = pd.read_csv(
+        ruta,
+        usecols=lambda col: (
+            col.startswith("q") and not col.startswith("qn")
+        ),
+    )
 
     if df.empty:
         raise ValueError("El dataset EMSE no contiene registros.")
