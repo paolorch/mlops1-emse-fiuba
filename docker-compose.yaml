@@ -188,7 +188,10 @@ services:
 
   fastapi:
     restart: always
-    build: "./dockerfiles/fastapi"
+    build:
+      context: ./dockerfiles/fastapi
+      additional_contexts:
+        ml_deps: ./dockerfiles/ml
     image: backend_fastapi
     container_name: fastapi
     profiles:

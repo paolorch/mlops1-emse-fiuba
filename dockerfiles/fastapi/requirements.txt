@@ -1,2 +1,7 @@
-fastapi>=0.116
-uvicorn>=0.27
+# MLOps I - EMSE Argentina 2018 | FIUBA
+# Servicio REST y recuperación del modelo
+
+fastapi>=0.116,<1
+uvicorn>=0.27,<1
+mlflow==3.16.1
+boto3==1.44.23
