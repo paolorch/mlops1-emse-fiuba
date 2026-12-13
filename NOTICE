@@ -1,0 +1,4 @@
+Proyecto EMSE 2018 - MLOps I, FIUBA
+Base de Facundo Lucianna, main, commit 51498ca
+https://github.com/facundolucianna/amq2-service-ml
+Adaptación de Compose para EMSE sin claves predeterminadas ni ejemplos de Airflow.
