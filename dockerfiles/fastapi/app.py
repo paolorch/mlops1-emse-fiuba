@@ -27,7 +27,7 @@ app = FastAPI(
     description=(
         "Clasificación retrospectiva de la respuesta a q24 sobre ideación suicida declarada "
         "en los últimos 12 meses. Uso académico, sin finalidad clínica. "
-        "Pruebe el ejemplo sintético con Authorize y Try it out. "
+        "Pruebe el ejemplo de un estudiante real de TEST con Authorize y Try it out. "
         "Envíe las 69 preguntas con sus códigos, q4 en metros y q5 en kilogramos. "
         "Use null para respuestas omitidas. Para q1 se admiten códigos 3 a 7."
     ),
@@ -66,6 +66,7 @@ def obtener_modelo():
 
 @app.get("/", summary="Consultar el servicio")
 def informacion():
+    """Informa el modelo registrado, su alias y la versión cargada en memoria."""
     return {"version": app.version, "modelo": NOMBRE, "alias": ALIAS, "version_en_memoria": cache[0] if cache else None,
             "documentacion": "/docs"}
 
@@ -77,8 +78,9 @@ def informacion():
                503: {"description": "Modelo no disponible"}},
 )
 def predecir(entrada: Entrada = Body(openapi_examples={
-    "sintetico": {"summary": "Encuesta sintética", "value": EJEMPLO}
+    "real": {"summary": "Estudiante real de TEST", "value": EJEMPLO}
 })):
+    """Clasifica la respuesta declarada a q24 a partir de las 69 preguntas de la EMSE. Requiere la clave en el encabezado api-key."""
     try:
         version, modelo, umbral = obtener_modelo()
     except Exception as error:

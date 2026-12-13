@@ -138,6 +138,7 @@ def emse_entrenamiento():
 
     @task(execution_timeout=timedelta(minutes=15), multiple_outputs=False)
     def ejecutar_etapa(datos: dict, etapa: str) -> dict:
+        """Entrena y calibra el modelo, o lo evalúa en TEST, según la etapa indicada."""
         import json
         import os
         import subprocess

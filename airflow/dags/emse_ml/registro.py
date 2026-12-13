@@ -21,6 +21,8 @@ ALIAS = "candidato"
 
 
 class PredictorEMSE:
+    """Adaptador pyfunc que delega la predicción en el modelo EMSE."""
+
     def __init__(self, modelo):
         self.modelo = modelo
 
@@ -39,6 +41,7 @@ def _load_pyfunc(path):
 
 
 def empaquetar(raiz: Path) -> Path:
+    """Empaqueta el modelo y el código de emse_ml en formato pyfunc de MLflow."""
     import mlflow.pyfunc
 
     paquete = raiz / "emse_ml"
@@ -61,6 +64,7 @@ def empaquetar(raiz: Path) -> Path:
 
 
 def publicar(corrida: str, bucket: str = "data") -> dict:
+    """Registra el modelo evaluado y actualiza el alias candidato si es la versión más reciente."""
     import boto3
     from mlflow import MlflowClient
     from mlflow.exceptions import MlflowException
