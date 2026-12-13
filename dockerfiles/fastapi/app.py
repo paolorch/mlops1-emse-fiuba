@@ -18,6 +18,7 @@ from fastapi import Body, Depends, FastAPI, HTTPException, Security
 from fastapi.security import APIKeyHeader
 
 from esquemas import EJEMPLO, Entrada, Resultado
+from web_emse import instalar_formulario
 
 NOMBRE = "EMSE-2018"
 ALIAS = "candidato"
@@ -98,3 +99,6 @@ def predecir(entrada: Entrada = Body(openapi_examples={
         umbral_probabilidad=umbral,
         version_modelo=version,
     )
+
+# Interfaz web para demostración y consulta del modelo EMSE.
+instalar_formulario(app, autenticar, predecir)

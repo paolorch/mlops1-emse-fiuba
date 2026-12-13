@@ -101,3 +101,6 @@ for servicio in fastapi:8800 airflow-apiserver:8080 mlflow:5000 s3:9001; do
     [ "$nombre" != fastapi ] || ruta=/docs
     echo "$nombre: http://localhost:${direccion##*:}$ruta"
 done
+
+# Apertura de la interfaz web y copia de la clave en macOS.
+sh scripts/abrir_formulario.sh
