@@ -238,7 +238,7 @@ Las optimizaciones permitieron ejecutar el proceso completo con los recursos dis
 
 La infraestructura se administra mediante Docker Compose y se encuentra organizada en servicios independientes que se comunican mediante las redes definidas en el proyecto.
 
-![Arquitectura general](imagenes/arquitectura.png)
+![Arquitectura general](imagenes/DT_arquitectura.png)
 
 ### **3.1 Componentes de la infraestructura**
 
@@ -437,7 +437,7 @@ El servicio de inferencia conserva estas transformaciones para procesar las nuev
 
 El procesamiento se administra mediante el DAG `emse_entrenamiento`.
 
-![Flujo de entrenamiento](imagenes/entrenamiento.png)
+![Flujo de entrenamiento](imagenes/DT_entrenamiento.png)
 
 ### **7.1 Tareas del DAG**
 
@@ -494,7 +494,7 @@ Inicialmente se utiliza un umbral común de 0,50. Bajo esta condición, la confi
 
 Posteriormente se evalúan 91 umbrales entre 0,05 y 0,95 para las mejores configuraciones de regresión logística, Random Forest y XGBoost.
 
-![Comparación de los umbrales](imagenes/comparacion.png)
+![Comparación de los umbrales](imagenes/DT_comparacion.png)
 
 Al optimizar el umbral, XGBoost alcanza el mejor resultado de validación.
 
@@ -585,13 +585,13 @@ Antes de publicar una versión se verifica la integridad del archivo mediante SH
 
 Durante las pruebas de integración se registraron tres versiones del modelo.
 
-![Registro de modelos en MLflow](imagenes/registro.webp)
+![Registro de modelos en MLflow](imagenes/DT_registro.webp)
 
 Cada versión mantiene información sobre la ejecución de Airflow, la configuración seleccionada y la huella del archivo correspondiente.
 
 ### **9.4 Actualización automática**
 
-![Actualización del modelo de inferencia](imagenes/versiones.png)
+![Actualización del modelo de inferencia](imagenes/DT_versiones.png)
 
 FastAPI consulta el alias `candidato` antes de realizar una inferencia.
 
